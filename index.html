@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f7fb">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self' https://meetlog-1on1-m27w.quaintbeetle8.chatgpt.site; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>一对一讨论簿</title>
+<title>HISlabustc · 一对一讨论簿</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%236255dd'/%3E%3Cpath d='M11 10H29Q32 10 32 14V22Q32 26 28 26H18L11 31V26Q8 26 8 22V14Q8 10 11 10' fill='white'/%3E%3Cpath d='M14 16H26M14 20H22' stroke='%236255dd' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -362,9 +363,47 @@ h3{font-size:1rem}
 }
 @media(max-width:355px){nav{gap:10px}nav button{gap:3px}.demo{right:0}.share-button{padding:5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Organization view */
+.guest-actions{display:none}
+.viewer:not(.old-snapshot) .guest-actions{display:flex;align-items:center;gap:19px;margin-left:auto}
+.viewer:not(.old-snapshot) .share-state{background:white;border:1px solid var(--line);color:#66718a}
+.share-state{gap:14px;min-height:50px;margin-bottom:16px;flex-wrap:wrap}
+.share-state .controls{display:flex;flex-wrap:wrap;gap:17px;align-items:center}
+.mode{padding:3px 9px;border-radius:6px;background:#e9e8fc;color:#564bb3;font-weight:550}
+.mode.on{color:#117058;background:#e2f6ed}
+.view-title{color:#353b5d;font-size:.9375rem;font-weight:600}
+.guest-actions .plain,.controls .link{gap:6px}
+#dialog [type=file]{font-size:.9rem;padding:9px}
+#dialog [type=file]::file-selector-button{border:0;border-radius:6px;padding:7px 10px;background:#ebeaff;color:#5245b7;cursor:pointer;margin-right:9px}
+body.saving{cursor:progress}
+body.saving button{pointer-events:none}
+.share-state small{font-size:.82rem}
+#persistent{margin-block:12px}
+@media(max-width:940px){.viewer:not(.old-snapshot) .guest-actions{gap:12px}.share-state{gap:7px}.tools{gap:7px}}
+@media(max-width:700px){
+  .viewer:not(.old-snapshot) .guest-actions{gap:7px}
+  .guest-actions .plain{font-size:.8125rem}
+  .guest-actions .plain svg{display:none}
+  .share-state{margin-bottom:12px;align-items:flex-start;gap:9px}
+  .share-state .view-title{font-size:.86rem}
+  .share-state .link{font-size:.813rem}
+  .share-state .controls{gap:11px;margin-left:auto}
+  .share-state small{font-size:.75rem}
+  .share-state .mode{padding:2px 5px}
+  .tools{gap:3px}
+  .viewer .history-row .date{grid-row:1;grid-column:2}
+  .viewer .history-row{gap:12px}
+}
+@media(max-width:380px){
+  .guest-actions .share-button{padding:6px;font-size:.75rem}
+  .guest-actions .plain{font-size:.75rem}
+  .viewer .brand{font-size:.94rem}
+  .share-state small{max-width:165px}
+}
+
 </style>
 </head>
-<body>
+<body class="viewer">
 <header>
   <div class="wrap top">
     <div class="brand">
@@ -379,9 +418,13 @@ h3{font-size:1rem}
       <button data-act="home" aria-current="page"><i data-icon="users"></i>学生名单</button>
       <button data-act="history"><i data-icon="history"></i>讨论记录</button>
     </nav>
+    <div class="guest-actions">
+      <button data-act="copyBoard" class="share-button"> <i data-icon="share"></i>复制链接</button>
+      <button data-act="unlock" class="plain"><i data-icon="lock"></i>管理员登录</button>
+    </div>
     <div class="tools">
       <button data-act="clearDemo" class="demo" hidden><i data-icon="eraser"></i><span>清除示例</span></button>
-      <button data-act="share" class="share-button"><i data-icon="share"></i><span>分享</span></button>
+      <button data-act="share" class="share-button"><i data-icon="share"></i><span>发布设置</span></button>
       <button data-act="reminders" class="square bell" aria-label="待跟进提醒"><i data-icon="bell"></i></button>
       <span class="divider"></span>
       <button data-act="settings" class="plain" aria-label="设置"><i data-icon="settings"></i><span class="setting-text">设置</span></button>
@@ -389,9 +432,9 @@ h3{font-size:1rem}
   </div>
 </header>
 <main class="wrap">
-  <div id="shareState" class="share-state" role="status" hidden></div>
+  <div id="shareState" class="share-state" role="status"><span>正在读取最新记录…</span></div>
   <div role="alert" id="persistent" hidden></div>
-  <div id="roster">
+  <div id="roster" hidden>
     <section class="hero" aria-label="今日讨论提醒">
       <div class="hero-words">
         <div class="today"><i data-icon="calendar"></i><time id="today"></time></div>
@@ -493,7 +536,7 @@ h3{font-size:1rem}
   </section>
   <footer>
     <span id="total" aria-live="polite"></span>
-    <span id="storageLabel"><i data-icon="lock"></i>数据只保存在当前浏览器</span>
+    <span id="storageLabel"><i data-icon="lock"></i>HISlabustc · 只读</span>
   </footer>
 </main>
 <div id="menu" hidden></div>
@@ -595,21 +638,6 @@ function summary(s) {
   const status=elapsed>limit?'late':elapsed>Math.max(0,limit-3)?'soon':'ok';
   return {s,last,elapsed,limit,status};
 }
-function starterData(){
-  const examples=[
-    ['陈子轩','博士三年级',28,'讨论论文初稿，补充对比实验和局限性分析。'],
-    ['林雨桐','硕士二年级',21,'梳理开题报告，确定下一轮调研范围。'],
-    ['周明远','硕士三年级',17,'核对毕业论文进度，整理答辩所需材料。'],
-    ['苏思妍','博士二年级',14,'检查实验结果，记录待复现的问题。'],
-    ['张一鸣','硕士一年级',12,'明确文献阅读顺序和下次汇报主题。'],
-    ['许安然','博士一年级',8,'确定研究问题，准备组会分享。'],
-    ['吴浩宇','硕士二年级',5,'复盘实验进展，完善数据标注说明。'],
-    ['顾欣怡','硕士一年级',2,'交流近期学习计划，约定下次带来阅读笔记。']
-  ];
-  return {v:1,interval:14,notify:false,students:examples.map(([name,group,age,note],style)=>({
-    name,group,style,sample:true,id:uid(),days:null,logs:[{date:plusDays(today,-age),note,id:uid()}]
-  }))};
-}
 function parseBackup(text,remote=false) {
   const raw=JSON.parse(text);
   const ids=new Set();
@@ -635,26 +663,12 @@ function parseBackup(text,remote=false) {
   return {v:1,students,interval:raw.interval,notify:raw.notify};
 }
 
-const viewing=location.hash.startsWith('#view=')||location.hash.startsWith('#snapshot=');
-let db, stored=null, memoryOnly=false, undo=null, snackTimer;
-let tab='home', filter='all', descending=true, selected='', list=[];
+const snapshot=location.hash.startsWith('#snapshot=');
+let viewing=true,undo=null,snackTimer,tab='home',filter='all',descending=true,selected='',list=[];
 const dialog=$('#dialog');
-function warning(message){
-  $('#persistent').textContent=message;
-  $('#persistent').hidden=!message;
-}
-if(viewing){
-  document.body.classList.add('viewer','viewer-error');
-  db={v:1,students:[],notify:false,interval:14};
-}else try{
-  stored=localStorage.getItem(dataKey);
-  db=stored===null ? starterData() : parseBackup(stored);
-  if(stored===null) localStorage.setItem(dataKey,stored=JSON.stringify(db));
-}catch{
-  memoryOnly=true;
-  db??={v:1,students:[],interval:14,notify:false};
-  warning('无法读取或写入本地数据。当前更改仅在本页有效，请先导出备份，再检查浏览器存储权限或系统日期。');
-}
+const blank=()=>({v:1,interval:14,notify:false,students:[]});
+let db=blank();
+function warning(message){$('#persistent').textContent=message;$('#persistent').hidden=!message}
 function snack(message,canUndo=false,error=false){
   clearTimeout(snackTimer);
   $('#snack').innerHTML=`${error?'':icon('check')}<span>${esc(message)}</span>${canUndo?'<button data-act="undo">撤销</button>':''}`;
@@ -666,36 +680,11 @@ function errorMessage(text){
   if(dialog.open) $('.form-error').textContent=text;
   else snack(text,false,true);
 }
-function refreshStored(){
-  if(memoryOnly||viewing)return;
-  try{
-    const value=localStorage.getItem(dataKey);
-    if(value===stored)return;
-    db=value===null?{v:1,students:[],interval:14,notify:false}:parseBackup(value);
-    stored=value;
-    dialog.close();
-    hideSnack();
-    if(selected&&!findStudent(selected))selected='';
-    render();
-    snack('其他页面已更新数据，请检查后继续。',false,true);
-  }catch{warning('其他页面的数据无法读取，请先导出本页备份。')}
-}
-window.addEventListener('storage',e=>{if(e.key===dataKey||e.key===null)refreshStored()});
-function commit(change,message,canUndo=true,afterSave=null){
-  if(viewing)return false;
+async function commit(change,message,canUndo=true,afterSave=null){
+  if(viewing||!owner||saving)return false;
   const next=structuredClone(db);
   change(next);
-  if(!memoryOnly){
-    try{
-      if(localStorage.getItem(dataKey)!==stored){refreshStored();return false}
-      const value=JSON.stringify(next);
-      localStorage.setItem(dataKey,value);
-      stored=value;
-    }catch{
-      errorMessage('未能保存，请检查浏览器存储空间和权限，或先导出备份。');
-      return false;
-    }
-  }
+  if(!await saveBoard(next,sharing))return false;
   undo=canUndo?db:null;
   db=next;
   dialog.close();
@@ -703,7 +692,6 @@ function commit(change,message,canUndo=true,afterSave=null){
   if(selected&&!findStudent(selected))selected='';
   render();
   snack(message,canUndo);
-  schedulePublish();
   return true;
 }
 function match(value,query){return value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())}
@@ -721,7 +709,7 @@ function render() {
   $('.bell').classList.toggle('has',!!counts.late);
   $('.bell').title=`${counts.late} 位学生待跟进`;
   document.title=`${viewing?'只读 · ':counts.late?'('+counts.late+') ':''}一对一讨论簿`;
-  if(!viewing)paintShare();
+  paintStatus();
   for(const el of document.querySelectorAll('nav button')){
     if(el.dataset.act===tab)el.setAttribute('aria-current','page');
     else el.removeAttribute('aria-current');
@@ -731,9 +719,10 @@ function render() {
   if(tab==='history'){renderHistory();return}
   $('#today').dateTime=today;
   $('#today').textContent=pretty(today)+'　星期'+'日一二三四五六'[new Date().getDay()];
-  $('#headline').innerHTML=!list.length?'从添加第一位学生开始':counts.late?
+  $('#headline').innerHTML=!list.length?(viewing?(published?'暂无学生':'暂无公开记录'):'从添加第一位学生开始'):counts.late?
     `有<em>${counts.late}</em>位学生待跟进`:counts.soon?`有<em>${counts.soon}</em>位学生即将到期`:'所有学生都在讨论周期内';
   $('#rule').textContent=`${list.some(({s})=>s.days)?'默认':''}超过 ${db.interval} 天未讨论时提醒`;
+  if(viewing&&!list.length)$('#rule').textContent='管理员发布记录后，此页面会自动更新。';
   $('.filters').innerHTML=Object.keys(counts).map(key=>
     `<button aria-pressed="${key===filter}" data-act="filter" data-id="${key}">${label[key]}<span>${counts[key]}</span></button>`
   ).join('');
@@ -762,7 +751,7 @@ function renderRows(){
         <button class="square more" data-act="more" aria-expanded="false" aria-label="${esc(s.name)}的更多操作" data-id="${s.id}">${icon('more')}</button>
       </div>
     </div>`;
-  }).join('')||(!list.length?(viewing?empty('暂无共享学生','发布者更新后会显示在这里。','','','users'):empty('还没有学生','添加学生后，可以在这里查看讨论间隔和跟进提醒。','add','添加学生','users')):
+  }).join('')||(!list.length?(viewing?empty('等待管理员更新','学生名单和讨论日期发布后会自动显示，无需更换链接。','','','users'):empty('还没有学生','添加学生后，可以在这里查看讨论间隔和跟进提醒。','add','添加学生','users')):
     empty(query.trim()?'没有找到匹配的学生':'暂无“'+label[filter]+'”的学生','试试其他姓名或筛选条件。','reset','查看全部学生'));
 }
 
@@ -778,13 +767,13 @@ function renderHistory(){
   $('#total').textContent=`共 ${records.length} 条记录`;
   $('#past').innerHTML=records.map(({student,id,date,note})=>`<article class="history-row">
     ${person(student)}<div class="date">${timeTag(date)}</div>
-    <p>${note?esc(note):'<span class="hint">无备注</span>'}</p>
+    <p>${note?esc(note):'<span class="hint">'+(viewing&&!notesVisible?'备注未公开':'无备注')+'</span>'}</p>
     <div class="buttons">
       <button class="square" data-act="editLog" data-id="${student.id}" data-log="${id}" title="编辑讨论" aria-label="编辑讨论">${icon('edit')}</button>
       <button class="square" data-act="deleteLog" data-id="${student.id}" data-log="${id}" title="删除讨论" aria-label="删除讨论">${icon('trash')}</button>
     </div>
   </article>`).join('')||(query.trim()?empty('没有匹配的讨论记录','可按姓名、日期或讨论内容搜索。','resetHistory','清除搜索'):
-      empty('暂无讨论记录','每次记录后，讨论内容会按日期从新到旧排列。',db.students.length?'log':'add',db.students.length?'记录讨论':'添加学生','history'));
+      empty('暂无讨论记录',viewing?'有新的讨论记录时将自动显示。':'每次记录后，讨论内容会按日期从新到旧排列。',db.students.length?'log':'add',db.students.length?'记录讨论':'添加学生','history'));
 }
 function goHome(){
   tab='home';selected='';filter='all';descending=true;
@@ -891,7 +880,7 @@ function batchForm(){
         items.push({name,group,date});
       }
       if(!items.length)return errorMessage('请先输入学生姓名。');
-      commit(next=>{
+      return commit(next=>{
         if(data.clean)next.students=next.students.filter(s=>!s.sample);
         items.forEach(({name,group,date})=>addToRoster(next,{name,group},date));
       },`已添加 ${items.length} 位学生`,true,goHome);
@@ -920,7 +909,7 @@ function studentForm(s){
       if(!name)return errorMessage('请输入学生姓名。');
       if(data.date&&!validDate(data.date))return errorMessage('上次讨论日期不能晚于今天。');
       const fields={name,group,days:data.days?Number(data.days):null,sample:false};
-      commit(next=>{
+      return commit(next=>{
         if(isEdit)Object.assign(next.students.find(item=>item.id===s.id),fields);
         else {
           if(data.clean)next.students=next.students.filter(item=>!item.sample);
@@ -942,14 +931,14 @@ function logForm(s,record){
     <label class="field"><span>讨论日期</span>
       <input type="date" required name="date" min="1000-01-01" max="${localDay()}" value="${record?.date||localDay()}">
     </label>
-    <label class="field"><span>讨论备注 <small>（选填）</small></span>
+    <label class="field"><span>讨论备注 <small>（选填）</small></span><small>${sharing.enabled&&sharing.notes?"此备注会公开显示":"此备注目前仅管理员可见"}</small>
       <textarea name="note" rows="4" maxlength="3000" placeholder="讨论要点、下次跟进事项…" ${s?'autofocus':''}>${esc(record?.note||'')}</textarea>
     </label>`,isEdit?'保存修改':'保存记录',data=>{
       const student=s||findStudent(data.student);
       if(!student)return errorMessage('请选择学生。');
       if(!validDate(data.date))return errorMessage('讨论日期不能晚于今天。');
       const fields={date:data.date,note:data.note.trim()};
-      commit(next=>{
+      return commit(next=>{
         const target=next.students.find(item=>item.id===student.id);
         if(record)Object.assign(target.logs.find(r=>r.id===record.id),fields);
         else target.logs.unshift({id:uid(),...fields});
@@ -1000,7 +989,7 @@ function settingsForm(){
     </div>
     <div class="section">
       <h3>数据备份</h3>
-      <p class="hint">原始数据保存在当前浏览器，清理前请导出备份。备份包含姓名和讨论备注，请妥善保管。分享链接不能代替备份。</p>
+      <p class="hint">完整记录加密保存在云端。导出的备份包含姓名和讨论备注，请妥善保管。</p>
       <div class="buttons">
         <button class="btn" type="button" data-act="backup">${icon('download')}导出备份</button>
         <button class="btn" type="button" data-act="restore">${icon('upload')}导入备份</button>
@@ -1015,7 +1004,7 @@ function settingsForm(){
           return errorMessage('通知权限未开启。仍可保存周期并使用页面内提醒。');
         }
       }
-      if(commit(next=>{next.interval=Number(data.interval);next.notify=!!data.notify},'设置已保存',false))dailyNotice();
+      if(await commit(next=>{next.interval=Number(data.interval);next.notify=!!data.notify},'设置已保存',false))dailyNotice();
     });
   const input=dialog.querySelector('[name=interval]');
   function explain(){
@@ -1045,7 +1034,7 @@ $('#restore').addEventListener('change',async e=>{
     data.notify=false;
   }catch{return errorMessage('无法导入。请选择本工具导出的完整 JSON 备份，日期不能晚于今天。')}
   const n=data.students.reduce((total,s)=>total+s.logs.length,0);
-  showDialog('导入备份',`<p class="form-text">备份中有 ${data.students.length} 位学生、${n} 条讨论记录。导入后将替换当前名单、讨论记录和默认周期，浏览器通知需重新开启。</p><p class="note">${publication?'已开启实时分享，导入后访客会看到新名单'+(publication.notes?'和讨论备注':'')+'。如需保密，请先停用分享。':'建议先导出当前数据，以便日后恢复。'}</p>`,
+  showDialog('导入备份',`<p class="form-text">备份中有 ${data.students.length} 位学生、${n} 条讨论记录。导入后将替换当前名单、讨论记录和默认周期，浏览器通知需重新开启。</p><p class="note">${sharing.enabled?'已开启实时分享，导入后访客会看到新名单'+(sharing.notes?'和讨论备注':'')+'。如需保密，请先停用分享。':'建议先导出当前数据，以便日后恢复。'}</p>`,
     '确认替换',()=>commit(next=>Object.assign(next,data),'备份已导入',true,goHome),
     {danger:true,extra:'<button type="button" class="link" data-act="backup">导出当前数据</button>'});
 });
@@ -1082,12 +1071,12 @@ function calendarForm(s){
 }
 function removeStudent(s){
   confirmDelete('删除学生',`确定删除“${s.name}”及其 ${s.logs.length} 条讨论记录吗？`,()=>{
-    commit(next=>{next.students=next.students.filter(x=>x.id!==s.id)},'已删除学生');
+    return commit(next=>{next.students=next.students.filter(x=>x.id!==s.id)},'已删除学生');
   });
 }
 function removeRecord(s,r){
   confirmDelete('删除讨论记录',`确定删除与${s.name}在 ${pretty(r.date)} 的这条讨论记录吗？删除后将重新计算讨论间隔。`,()=>{
-    commit(next=>{
+    return commit(next=>{
       const target=next.students.find(item=>item.id===s.id);
       target.logs=target.logs.filter(x=>x.id!==r.id);
     },'已删除讨论记录');
@@ -1096,7 +1085,7 @@ function removeRecord(s,r){
 function clearDemo(){
   const n=db.students.filter(s=>s.sample).length;
   confirmDelete('清除示例名单',`将删除 ${n} 位示例学生及其讨论记录。自己添加的学生会保留。`,()=>{
-    commit(next=>{next.students=next.students.filter(s=>!s.sample)},'已清除示例',true,goHome);
+    return commit(next=>{next.students=next.students.filter(s=>!s.sample)},'已清除示例',true,goHome);
   },'清除示例');
 }
 $('#query').addEventListener('input',renderRows);
@@ -1106,24 +1095,24 @@ document.addEventListener('click',e=>{
   if(button?.dataset.act!=='more')hideMenu();
   if(!button)return;
   const {act,id='',log}=button.dataset;
-  if(viewing&&!['home','history','studentHistory','filter','sort','reset','resetHistory','reloadView'].includes(act))return;
+  if(saving)return;
+  if(act==='close'){dialog.close();return}
+  if(act==='unlock'&&!snapshot&&viewing){unlockForm();return}
+  if(act==='copyBoard'&&!snapshot){copyBoard();return}
+  if(act==='refreshBoard'){if(viewing)refreshPublic(true);else reloadAdmin();return}
+  if(viewing&&!['home','history','studentHistory','filter','sort','reset','resetHistory'].includes(act))return;
   const student=findStudent(id);
   const record=student?.logs.find(r=>r.id===log);
   switch(act){
-    case 'share':shareForm();break;
-    case 'reloadView':loadViewer(true);break;
-    case 'shareLive':shareForm('live');break;
-    case 'shareSnapshot':shareForm('snapshot');break;
-    case 'copyShare':copyShare();break;
-    case 'stopShare':stopSharing();break;
-    case 'newSnapshot':shareForm('snapshot');break;
+    case 'share':publicationForm();break;
+    case 'logout':logOut();break;
+    case 'migrate':migrate();break;
     case 'home':case 'history':case 'studentHistory':switchView(act,id);break;
     case 'filter': filter=id;render();document.querySelector(`.filters [data-id="${id}"]`).focus({preventScroll:true});break;
     case 'sort':descending=!descending;render();break;
     case 'reset':goHome();render();break;
     case 'resetHistory':$('#recordQuery').value='';renderHistory();break;
     case 'more':openMenu(button,student);break;
-    case 'close':dialog.close();break;
     case 'add':studentForm();break;
     case 'batch':batchForm();break;
     case 'edit':studentForm(student);break;
@@ -1141,16 +1130,7 @@ document.addEventListener('click',e=>{
     case 'undo':if(undo)commit(next=>Object.assign(next,undo),'已撤销',false);break;
   }
 });
-// A static copy (including GitHub Pages) creates snapshots. The hosted Worker also supports live files.
-const hostedURL='https://meetlog-1on1-m27w.quaintbeetle8.chatgpt.site/';
-const isHosted=location.origin===new URL(hostedURL).origin||['localhost','127.0.0.1'].includes(location.hostname);
-const publicURL=location.protocol==='file:'?hostedURL:location.origin+location.pathname;
-const liveView=location.hash.startsWith('#view=');
-const prefKey=dataKey+'.publication';
-const publishedAt=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const encoder=new TextEncoder();
-let publication=null, shareProblem='', busy=false, viewInFlight=false, lastFile='', displayed=false;
-let account=null, uploadTimer, pendingSync=false;
 const b64=buf=>{
   let text='';
   for(let i=0;i<buf.length;i+=8192)text+=String.fromCharCode(...buf.subarray(i,i+8192));
@@ -1160,16 +1140,6 @@ function unbase(value){
   if(!/^[a-zA-Z0-9_-]+$/.test(value))throw new Error('分享链接不完整。');
   return Uint8Array.from(atob(value.replaceAll('_','/').replaceAll('-','+')),c=>c.charCodeAt(0));
 }
-function sharePayload(notes,allowDemo=false){
-  let students=db.students.filter(s=>!s.sample);
-  const sample=allowDemo&&!students.length&&db.students.length>0;
-  if(sample)students=db.students;
-  return {
-    v:1,interval:db.interval,sample,notes,
-    students:students.map(s=>[s.name,s.group,s.days,s.style,
-      s.logs.map(r=>notes?[r.date,r.note]:[r.date])])
-  };
-}
 function unpackShare(payload){
   if(payload?.v!==1||!Array.isArray(payload.students)||typeof payload.notes!=='boolean'||!Number.isFinite(payload.time))
     throw new Error('分享内容的格式不正确。');
@@ -1178,22 +1148,6 @@ function unpackShare(payload){
     logs:logs.map(([date,note],j)=>({id:'s'+i+'-r'+j,date,note:payload.notes?note:''}))
   }));
   return parseBackup(JSON.stringify({v:1,interval:payload.interval,notify:false,students}),true);
-}
-function liveURL(pub){
-  return publicURL+'#view='+pub.id+'.'+pub.key;
-}
-async function makeSnapshot(notes){
-  const data=sharePayload(notes,true);
-  if(!data.students.length)throw new Error('请先添加学生。');
-  let bytes=encoder.encode(JSON.stringify({...data,time:Date.now()})), kind='j';
-  if('CompressionStream' in window){
-    const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
-    const smaller=new Uint8Array(await new Response(stream).arrayBuffer());
-    if(smaller.length<bytes.length){bytes=smaller;kind='g'}
-  }
-  const url=publicURL+'#snapshot='+kind+b64(bytes);
-  if(url.length>8000)throw new Error('快照较长，请取消分享备注，或使用网页版的实时链接。');
-  return url;
 }
 async function readSnapshot(text){
   if(text.length>8100||!['g','j'].includes(text[0]))throw new Error('快照链接不完整。');
@@ -1211,267 +1165,253 @@ async function readSnapshot(text){
   }
   return JSON.parse(await new Blob(chunks).text());
 }
-const importKey=key=>crypto.subtle.importKey('raw',unbase(key),'AES-GCM',false,['encrypt','decrypt']);
-async function encryptShare(data,key,id){
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(id)},await importKey(key),encoder.encode(data));
-  const result=new Uint8Array(encrypted.byteLength+iv.length);
-  result.set(iv);result.set(new Uint8Array(encrypted),12);return result;
+// Single public URL; the editor's private key is read locally and held only in this tab.
+const endpoint='https://meetlog-1on1-m27w.quaintbeetle8.chatgpt.site/api/his/v1';
+const boardURL='https://hislabustc.github.io/';
+const vaultLabel=encoder.encode('his-lab:private:v1');
+const currentTime=ts=>new Date(ts).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+let owner=null,revision='',updated=0,published=false,notesVisible=false,sharing={enabled:false,notes:false};
+let inFlight=false,saving=false,epoch=0,legacy=null,clockDelta=0,failed=false;
+const io={cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+function paintStatus(){
+  const el=$('#shareState');
+  el.hidden=false;
+  if(snapshot){
+    el.innerHTML=`<span>${icon('lock')}只读快照 · ${esc(currentTime(updated))} 生成</span><a class="link" href="${boardURL}">查看最新记录</a>`;
+    $('#storageLabel').textContent='快照不随原名单更新';
+    return;
+  }
+  if(viewing){
+    const text=failed?'暂时无法连接，将自动重试':!revision?'正在同步…':updated?'更新于 '+currentTime(updated):'等待发布';
+    el.innerHTML=`<span><b class="view-title">HISlabustc</b><b class="mode">只读</b><small>${esc(text)}</small></span>
+      <button class="link" data-act="refreshBoard">${icon('history')}刷新</button>`;
+    $('#storageLabel').textContent='每 5 秒自动检查更新';
+  }else{
+    const time=saving?'保存中…':updated?'已同步 '+currentTime(updated):'尚未保存';
+    const badge=sharing.enabled?(sharing.notes?'公开 · 含备注':'公开 · 备注保密'):'尚未公开';
+    el.innerHTML=`<span><b class="view-title">管理员</b><b class="mode ${sharing.enabled?'on':''}">${badge}</b><small>${time}</small></span>
+      <div class="controls">${legacy?'<button class="link" data-act="migrate">导入本机旧名单</button>':''}
+        <button class="link" data-act="copyBoard">复制网址</button>
+        <button class="link" data-act="refreshBoard">刷新数据</button>
+        <button class="link" data-act="logout">${icon('lock')}退出管理</button>
+      </div>`;
+    $('.share-button[data-act="share"] span').textContent=sharing.enabled?'发布设置':'开启共享';
+    $('#storageLabel').innerHTML=icon('lock')+'完整记录加密保存 · 关闭页面退出管理';
+  }
 }
-async function decryptShare(bytes,key,id){
-  const decoded=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:encoder.encode(id)},await importKey(key),bytes.slice(12));
-  return JSON.parse(new TextDecoder().decode(decoded));
+async function copyBoard(){
+  try{await navigator.clipboard.writeText(boardURL);snack('已复制固定网址，访客只能查看公开记录')}
+  catch{showDialog('固定网址',`<input value="${boardURL}" aria-label="固定网址" readonly><p class="hint">请复制这个网址发给访客。</p>`,'');dialog.querySelector('input').select()}
 }
-function shareStatus(text,retry=false){
-  const state=$('#shareState');state.hidden=false;
-  state.innerHTML=`<span>${icon('lock')}${esc(text)}</span>${retry?'<button class="link" data-act="reloadView">刷新</button>':''}`;
+function decoded(payload){
+  const state=unpackShare(payload);
+  notesVisible=payload.notes;
+  return state;
 }
-function clearViewer(message){
-  document.body.classList.add('viewer-error');
-  db.students=[];list=[];displayed=false;lastFile='';
-  $('#rows').replaceChildren();$('#past').replaceChildren();
-  $('#historyHead').replaceChildren();
-  $('#query').value='';$('#recordQuery').value='';
-  document.title='只读分享 · 一对一讨论簿';
-  shareStatus(message,liveView);
-}
-async function loadViewer(manual=false){
-  if(viewInFlight)return;
-  viewInFlight=true;
-  if(!displayed||manual)shareStatus('正在获取共享名单…');
+async function refreshPublic(manual=false){
+  if(!viewing||snapshot||inFlight)return;
+  inFlight=true;
+  const turn=epoch;
   try{
-    let payload,revision='';
-    if(liveView){
-      const match=location.hash.match(/^#view=([a-f0-9]{64})\.([A-Za-z0-9_-]{43})$/);
-      if(!match)return clearViewer('分享链接不完整，请向分享者索取完整链接。');
-      const [,id,key]=match;
-      let response;
-      try{response=await fetch('/api/view/'+id,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)})}
-      catch{return clearViewer('暂时无法获取名单，请检查网络后刷新。')}
-      if(response.status===404)return clearViewer('此分享已停用或不存在。');
-      if(!response.ok)return clearViewer('暂时无法读取分享，请稍后刷新。');
-      revision=response.headers.get('X-Meetlog-Revision');
-      if(displayed&&revision&&lastFile===revision&&!manual)return;
-      payload=await decryptShare(new Uint8Array(await response.arrayBuffer()),key,id);
-    }else payload=await readSnapshot(location.hash.slice('#snapshot='.length));
-    const fresh=unpackShare(payload);
-    const keep=selected&&findStudent(selected);
-    db=fresh;
-    if(keep&&findStudent(selected)?.name!==keep.name)selected='';
-    displayed=true;lastFile=revision;
-    document.body.classList.remove('viewer-error');
-    const kind=payload.sample?'示例快照':liveView?'实时分享':'快照';
-    shareStatus(`只读 · ${kind}　${publishedAt(payload.time)} ${liveView?'更新':'生成'}　${payload.notes?'含讨论备注':'不含备注'}`,liveView);
-    $('#storageLabel').innerHTML=icon('lock')+(liveView?'每分钟检查更新':'快照不随原名单更新');
+    const path=endpoint+(revision&&!manual?'?since='+encodeURIComponent(revision):'');
+    const response=await fetch(path,{...io,signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error();
+    const incoming=await response.json();
+    if(turn!==epoch||!viewing)return;
+    if(!incoming.version)throw Error();
+    if(incoming.unchanged&&!failed)return;
+    if(!incoming.unchanged){
+      const keep=selected&&findStudent(selected);
+      const next=incoming.board?decoded(incoming.board):blank();
+      if(keep){
+        const i=next.students.findIndex(s=>s.name===keep.name&&s.group===keep.group);
+        selected=i<0?'':next.students[i].id;
+      }
+      db=next;
+      $('#rows').replaceChildren();$('#past').replaceChildren();$('#historyHead').replaceChildren();
+      published=!!incoming.board;
+      revision=incoming.version;
+      updated=incoming.board?.time||0;
+    }
+    failed=false;warning('');
     render();
-  }catch{clearViewer('链接不完整、已更换或无法读取，请向分享者索取新链接。')}
-  finally{viewInFlight=false}
+    if(manual)snack('已刷新');
+  }catch{
+    if(turn!==epoch||!viewing)return;
+    failed=true;paintStatus();
+    warning(revision?'网络连接中断，当前显示的是上次获取的记录，正在自动重试。':'暂时无法获取记录，请检查网络。页面会自动重试。');
+  }finally{inFlight=false}
 }
-function startViewer(){
-  loadViewer();
-  if(liveView)setInterval(()=>{if(!document.hidden)loadViewer()},60000);
-}
-class ShareError extends Error {
-  constructor(message,code){super(message);this.code=code}
-}
-async function publicationRequest(method='GET',pub=null,body=null){
-  const headers=pub?{'X-Meetlog-Owner':pub.id,'X-Meetlog-Revision':pub.version}:{};
-  let res;
-  try{res=await fetch('/api/publication',{cache:'no-store',method,headers,body,credentials:'same-origin',signal:AbortSignal.timeout(16000)})}
-  catch{throw new ShareError('网络不可用，实时分享未更新。',0)}
-  const errors={401:'请登录后同步。',403:'请使用创建分享的账号。',409:'分享已在其他窗口变更，请重新打开分享面板。',413:'内容过大，请减少备注。'};
-  if(!res.ok)throw new ShareError(errors[res.status]||'暂时无法连接实时分享服务。',res.status);
-  return res.json();
-}
-function getPublication(){
+async function loadSnapshot(){
+  document.body.classList.add('old-snapshot');
   try{
-    const item=JSON.parse(localStorage.getItem(prefKey));
-    return item?.key&&item?.id&&item?.version?item:null;
-  }catch{return null}
+    const payload=await readSnapshot(location.hash.slice('#snapshot='.length));
+    db=decoded(payload);updated=payload.time;published=true;render();
+  }catch{warning('旧快照链接无法读取。');$('#shareState').innerHTML='<a class="link" href="/">查看最新记录</a>'}
 }
-function setPublication(item){
-  if(item)localStorage.setItem(prefKey,JSON.stringify(item));
-  else localStorage.removeItem(prefKey);
-  publication=item;shareProblem='';
-  paintShare();
+function freeze(value){
+  saving=value;
+  document.body.classList.toggle('saving',value);
+  if(!viewing)paintStatus();
 }
-function paintShare(){
-  const el=$('.share-button');
-  el.dataset.state=shareProblem?'error':'';
-  el.querySelector('span').textContent=shareProblem?'待同步':publication?'分享中':'分享';
-  el.title=shareProblem||'分享只读名单';
-  $('#storageLabel').innerHTML=icon('lock')+(publication?'原始记录保存在本机，已开启只读分享':'数据只保存在当前浏览器');
-  $('#shareState').hidden=!shareProblem;
-  if(shareProblem)$('#shareState').innerHTML=`<span>${esc(shareProblem)} 访客可能仍看到上个版本。</span><button class="link" data-act="share">管理分享</button>`;
-}
-function schedulePublish(){
-  if(!publication||viewing||!isHosted||memoryOnly)return;
-  if(busy){pendingSync=true;return}
-  clearTimeout(uploadTimer);
-  uploadTimer=setTimeout(()=>syncLive(publication?.notes,true),550);
-}
-function releasePublish(){
-  busy=false;
-  if(pendingSync){pendingSync=false;schedulePublish()}
-}
-async function syncLive(notes,background=false){
-  if(busy){if(background)pendingSync=true;else errorMessage('正在同步，请稍后再试。');return}
-  if(background&&!publication)return;
-  busy=true;
+dialog.addEventListener('cancel',e=>{if(saving)e.preventDefault()});
+async function importOwner(file){
+  if(!file||file.size>4096||!file.size)throw Error('请选择有效的管理员 .key 文件。');
   try{
-    const info=publication||account;
-    if(!info||!isHosted||memoryOnly)throw new Error('请在网页版登录后生成实时链接。');
-    const data=sharePayload(!!notes);
-    if(!data.students.length&&!publication)throw new Error('请先添加正式学生，示例学生不会加入实时分享。');
-    const fingerprint=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(JSON.stringify(data)))));
-    if(background&&publication?.fingerprint===fingerprint&&!shareProblem)return;
-    if(!publication){
-      const testKey=prefKey+'.check';
-      localStorage.setItem(testKey,'1');localStorage.removeItem(testKey);
+    const raw=JSON.parse(await file.text());
+    if(raw.format!=='HISlabustc-owner-v1')throw Error();
+    const signing=await crypto.subtle.importKey('pkcs8',unbase(raw.signing),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+    const vault=await crypto.subtle.importKey('raw',unbase(raw.vault),'AES-GCM',false,['encrypt','decrypt']);
+    return {signing,vault};
+  }catch{throw Error('无法读取管理员密钥，请检查文件。')}
+}
+async function decryptBoard(sealed,keys){
+  const bytes=unbase(sealed);
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:vaultLabel},keys.vault,bytes.slice(12));
+  const payload=JSON.parse(new TextDecoder().decode(raw));
+  const data=parseBackup(JSON.stringify(payload.data),true);
+  return {data,sharing:{enabled:payload.sharing.enabled===true,notes:payload.sharing.notes===true}};
+}
+async function sealBoard(data,mode){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const raw=encoder.encode(JSON.stringify({data,sharing:mode}));
+  const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:vaultLabel},owner.vault,raw);
+  const bytes=new Uint8Array(12+sealed.byteLength);
+  bytes.set(iv);bytes.set(new Uint8Array(sealed),12);
+  return b64(bytes);
+}
+async function authenticated(keys,params,allowClockRetry=true){
+  const message=JSON.stringify({room:'HISlabustc',at:Date.now()+clockDelta,...params});
+  const signature=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},keys.signing,encoder.encode('his-board-v1\n'+message));
+  const body=b64(new Uint8Array(signature))+'.'+message;
+  if(encoder.encode(body).length>7*1024*1024)throw Error('数据太大，未保存。请减少备注内容或导入较小的备份。');
+  let response;
+  try{
+    response=await fetch(endpoint,{...io,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body,signal:AbortSignal.timeout(16000)});
+  }catch{throw Error('未收到服务器确认，请检查网络，刷新数据后核对。')}
+  if(response.status===403){
+    const server=await response.json();
+    if(allowClockRetry&&Number.isFinite(server.now)&&Math.abs(server.now-Date.now()-clockDelta)>240000){
+      clockDelta=server.now-Date.now();return authenticated(keys,params,false);
     }
-    const key=publication?.key||b64(crypto.getRandomValues(new Uint8Array(32)));
-    const time=Date.now();
-    const bytes=await encryptShare(JSON.stringify({...data,time}),key,info.id);
-    if(bytes.length>1024*1024)throw new Error('分享内容超过 1 MB，请减少备注。');
-    const saved=await publicationRequest('PUT',info,bytes);
-    account=saved;
-    setPublication({...saved,notes:!!notes,key,time,fingerprint});
-    if(!background&&dialog.open&&$('#shareFields'))shareForm('live',true);
-  }catch(e){
-    if(publication){shareProblem=e.message;paintShare()}
-    if(!background&&dialog.open)errorMessage(e.message);
-  }finally{releasePublish()}
-}
-
-function urlBox(url){
-  return `<div class="share-output">
-    <input aria-label="只读分享链接" id="shareURL" readonly value="${esc(url)}">
-    <button type="button" class="btn primary" data-act="copyShare">${icon('share')}复制只读链接</button>
-    <div class="share-result" role="status"></div>
-  </div>`;
-}
-async function copyShare(){
-  const input=$('#shareURL');if(!input)return;
-  let success=false;
-  try{await navigator.clipboard.writeText(input.value);success=true}catch{
-    input.focus();input.select();
-    try{success=document.execCommand('copy')}catch{}
+    throw Error('管理员验证未通过，请使用站点所有者的密钥。');
   }
-  if($('.share-result'))$('.share-result').textContent=success?'已复制，可以发给需要查看的人。':'链接已选中，请手动复制完整链接。';
+  if(response.status===409)throw Error('另一处已保存更新，本次修改未写入。请先复制未保存的内容，关闭此窗口并点「刷新数据」。');
+  if(!response.ok)throw Error('服务器未能处理本次请求，请稍后重试。');
+  const result=await response.json();
+  if(!result.version)throw Error('未收到有效的同步结果，请刷新数据后核对。');
+  return result;
 }
-function optionsHTML(notes,live){
-  return `<label class="switch">包含讨论备注<input type="checkbox" role="switch" name="notes" ${notes?'checked':''}></label>
-    <div class="hint">${live?'包含后续新增的学生和讨论。':'仅包含生成时的名单。'}请确认愿意向收件人公开所选内容。</div>`;
-}
-function shareForm(mode=publication?'live':isHosted&&!memoryOnly&&db.students.some(s=>!s.sample)?'live':'snapshot',justSaved=false){
-  const count=db.students.filter(s=>!s.sample).length;
-  const live=mode==='live';
-  const canSync=isHosted&&!memoryOnly;
-  const tabs=canSync?`<div class="share-tabs">
-    <button type="button" data-act="shareLive" aria-pressed="${live}">实时链接</button>
-    <button type="button" data-act="shareSnapshot" aria-pressed="${!live}">快照链接</button></div>`:'';
-  const description=count?`${count} 位学生的姓名、分组、讨论日期和提醒周期。示例学生已排除。`:live?'实时链接只分享正式学生，示例已排除。':db.students.length?'当前只有示例学生，生成的快照会标明示例。':'当前没有学生。';
-  const body=`${tabs}<div class="share-detail" id="shareFields">
-    <p class="form-text">${description}</p>
-    <div id="shareOptions">${live?'<p class="hint">正在检查分享状态…</p>':optionsHTML(false,false)}</div>
-    <p class="note">${live?'拥有完整链接的人都能查看和转发，不能编辑。停用后链接失效，已保存的副本无法收回。':'快照数据包含在链接中。获得链接的人都能查看、保存和转发。无法撤回，也不会自动更新。'}</p>
-    ${!canSync?`<p class="hint">需自动同步或停用链接时，请在<a href="${hostedURL}" target="_blank" rel="noopener">在线版</a>导入备份后分享。</p>`:''}
-    <div id="shareOutput"></div>
-  </div>`;
-  showDialog('分享只读名单',body,live?'开启实时分享':'生成快照链接',async(data,form)=>{
-    if(live){await syncLive(!!data.notes);return}
-    try{
-      const url=await makeSnapshot(!!data.notes);
-      if(!form.isConnected)return;
-      $('#shareOutput').innerHTML=urlBox(url);
-      form.querySelector('[type=submit]').hidden=true;
-      form.querySelector('[data-act=close].btn').textContent='关闭';
-      form.elements.notes.onchange=()=>{
-        $('#shareOutput').replaceChildren();form.querySelector('[type=submit]').hidden=false;
-      };
-    }catch(e){errorMessage(e.message)}
-  },{extra:live?'<button type="button" class="link red" id="stopButton" data-act="stopShare" hidden>停用分享</button>':''});
-  const submit=dialog.querySelector('[type=submit]');
-  if(!live){submit.disabled=!db.students.length;return}
-  submit.hidden=true;
-  const fields=$('#shareOptions');
-  function fill(info){
-    if(!fields.isConnected)return;
-    account=info;
-    const own=info.active&&publication?.id===info.id&&publication.version===info.version;
-    const stop=$('#stopButton');
-    stop.hidden=!info.active;
-    if(info.active&&!own){
-      fields.innerHTML='<p class="hint">这个账号已有另一份实时分享，或分享已在其他浏览器更改。为避免覆盖，先在原浏览器管理，或停用旧链接后重新分享。</p>';
-      return;
-    }
-    if(!info.active&&publication?.id===info.id)setPublication(null);
-    if(publication&&publication.id!==info.id){
-      fields.innerHTML='<p class="hint">当前账号与原分享账号不同，请切回原账号管理分享。</p>';stop.hidden=true;return;
-    }
-    fields.innerHTML=`<p class="hint">${own?`上次同步于 ${publishedAt(publication.time)}。保存修改后，访客刷新即可查看。`:'加密上传所选内容。你在本浏览器中保存修改时，链接会自动更新。'}</p>${optionsHTML(own&&publication.notes,true)}`;
-    if(own){
-      $('#shareOutput').innerHTML=urlBox(liveURL(publication));
-      if(justSaved)$('.share-result').textContent='实时分享已更新。';
-      if(shareProblem)errorMessage(shareProblem);
-      submit.textContent='同步分享';
-      submit.hidden=!shareProblem;
-      dialog.querySelector('[data-act=close].btn').textContent='关闭';
-      fields.querySelector('input').onchange=evt=>{
-        const changed=evt.target.checked!==publication.notes;
-        $('#shareOutput').hidden=changed;
-        submit.hidden=!changed&&!shareProblem;
-        if(changed)submit.textContent='更新分享';
-      };
-    }else{
-      submit.hidden=false;submit.disabled=!count;
-    }
+async function openAdmin(keys){
+  const result=await authenticated(keys,{action:'open'});
+  let state={data:blank(),sharing:{enabled:false,notes:false}};
+  if(result.sealed){
+    try{state=await decryptBoard(result.sealed,keys)}
+    catch{throw Error('完整记录解密失败，未修改云端数据。请检查密钥文件。')}
   }
-  if(justSaved&&account){fill(account);return}
-  publicationRequest().then(fill).catch(error=>{
-    if(!fields.isConnected)return;
-    if(error.code===401){
-      fields.innerHTML=`<p class="hint">用 ChatGPT 账号登录后可开启和管理实时分享。访客无需登录。也可直接使用快照链接。</p><a href="/signin-with-chatgpt?return_to=%2F%3Fshare%3D1" target="_top" class="link">登录并继续</a>`;
-    }else fields.innerHTML='<p class="hint">实时分享暂时不可用，请稍后重试或改用快照。</p>';
-  });
+  epoch++;
+  db=state.data;sharing=state.sharing;revision=result.version;updated=result.updated||0;
+  owner=keys;viewing=false;failed=false;warning('');
+  legacy=null;
+  try{
+    const text=localStorage.getItem(dataKey);
+    if(text){
+      const prior=parseBackup(text,true);
+      prior.students=prior.students.filter(s=>!s.sample);
+      if(prior.students.length&&!db.students.length)legacy=prior;
+    }
+  }catch{}
+  document.body.classList.remove('viewer');
+  dialog.close();hideSnack();goHome();render();dailyNotice();
 }
-function stopSharing(){
-  const current=account;
-  if(!current?.active||busy)return errorMessage('请等同步完成后再试。');
-  showDialog('停用实时分享','<p class="form-text">停用后将删除当前账号的线上分享文件，原链接失效。浏览器中的个人记录和已发出的快照不受影响。</p>',
-    '确认停用',async()=>{
-      clearTimeout(uploadTimer);busy=true;
+function unlockForm(){
+  showDialog('管理员登录',`<p class="form-text">选择站点所有者的密钥文件，解锁编辑和发布功能。</p>
+    <label class="field"><span>管理员密钥</span><input name="file" type="file" accept=".key" required></label>
+    <p class="note">密钥只在本页内使用，不会上传。请勿分享密钥文件。刷新或关闭页面后需重新登录。</p>`,'进入管理',async data=>{
+      if(saving)return;
+      freeze(true);
       try{
-        account=await publicationRequest('DELETE',current);
-        if(publication?.id===current.id)setPublication(null);
-        dialog.close();snack('实时链接已停用');
+        await openAdmin(await importOwner(data.file));
+        snack('已进入管理模式');
       }catch(e){errorMessage(e.message)}
-      finally{releasePublish()}
-    },{danger:true});
+      finally{freeze(false)}
+    });
 }
-function startOwner(){
-  if(isHosted&&!memoryOnly)publication=getPublication();
-  render();
-  if(publication)schedulePublish();
-  window.addEventListener('online',schedulePublish);
-  window.addEventListener('storage',event=>{
-    if(event.key===prefKey||event.key===null){publication=getPublication();shareProblem='';paintShare()}
-  });
-  if(isHosted&&new URL(location.href).searchParams.get('share')==='1'){
-    window.history.replaceState(null,'',location.pathname);shareForm('live');
-  }
+async function reloadAdmin(){
+  if(saving||!owner)return;
+  freeze(true);
+  try{await openAdmin(owner);snack('已读取最新记录')}
+  catch(e){errorMessage(e.message)}
+  finally{freeze(false)}
 }
-
+function logOut(){
+  if(saving)return;
+  owner=null;db=blank();undo=null;legacy=null;selected='';list=[];epoch++;
+  viewing=true;revision='';updated=0;published=false;notesVisible=false;
+  dialog.close();dialog.replaceChildren();hideSnack();hideMenu();warning('');
+  $('#rows').replaceChildren();$('#past').replaceChildren();$('#historyHead').replaceChildren();
+  $('#menu').replaceChildren();$('#recordQuery').value='';goHome();
+  document.body.classList.add('viewer');
+  render();location.reload();
+}
+function publishable(data,mode){
+  if(!mode.enabled)return null;
+  return {interval:data.interval,notes:mode.notes,students:data.students.filter(s=>!s.sample)
+    .map(s=>[s.name,s.group,s.days,s.style,s.logs.map(r=>mode.notes?[r.date,r.note]:[r.date])])};
+}
+async function saveBoard(next,mode){
+  if(!owner||viewing||saving)return false;
+  freeze(true);
+  try{
+    const sealed=await sealBoard(next,mode);
+    const result=await authenticated(owner,{action:'save',version:revision,sealed,board:publishable(next,mode)});
+    revision=result.version;updated=result.updated;sharing=mode;
+    warning('');return true;
+  }catch(e){errorMessage(e.message);return false}
+  finally{freeze(false)}
+}
+function publicationForm(){
+  const n=db.students.filter(s=>!s.sample).length;
+  showDialog('固定网址与共享设置',`
+    <div class="share-output"><input aria-label="公开网址" value="${boardURL}" readonly></div>
+    <p class="hint" style="margin-top:8px">每次保存后，打开这个网址的访客将在几秒内看到更新。</p>
+    <div class="section">
+      <label class="switch">公开学生名单和讨论日期<input type="checkbox" name="enabled" role="switch" ${sharing.enabled?'checked':''}></label>
+      <p class="hint">共 ${n} 位正式学生。包含姓名、分组、讨论日期、间隔天数和提醒周期，不包含示例学生。</p>
+      <label class="switch">同时公开全部讨论备注<input type="checkbox" name="notes" role="switch" ${sharing.notes?'checked':''}></label>
+      <p class="note">开启后，任何人打开网址都能查看和转发上述内容，包括以后新增的记录。关闭后网页停止显示，已被保存的副本无法收回。</p>
+    </div>`,'保存发布设置',async data=>{
+      const mode={enabled:!!data.enabled,notes:!!data.enabled&&!!data.notes};
+      if(await saveBoard(db,mode)){dialog.close();render();snack(mode.enabled?'已开启公开同步':'已停止公开，记录已保留')}
+    });
+  const form=dialog.querySelector('form');
+  function check(){form.elements.notes.disabled=!form.elements.enabled.checked}
+  form.elements.enabled.onchange=check;check();
+}
+function migrate(){
+  if(!legacy||db.students.length)return;
+  showDialog('导入本机旧名单',`<p class="form-text">找到本浏览器旧版名单中的 ${legacy.students.length} 位正式学生。导入后会加密保存到云端，默认不公开。</p>`,
+    '确认导入',async()=>{
+      const data=structuredClone(legacy);
+      if(await saveBoard(data,{enabled:false,notes:false})){db=data;legacy=null;dialog.close();render();snack('旧名单已导入，请检查后开启共享')}
+    });
+}
 function tick(){
   if(localDay()!==today)render();
-  dailyNotice();
+  if(!viewing)dailyNotice();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshStored();tick();if(viewing&&liveView)loadViewer()}});
-window.addEventListener('pageshow',()=>{if(!viewing){refreshStored();tick()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();refreshPublic()}});
+window.addEventListener('online',()=>refreshPublic(true));
+window.addEventListener('pageshow',e=>{if(e.persisted){location.reload()}});
+window.addEventListener('beforeunload',e=>{if(saving){e.preventDefault();e.returnValue=true}});
 window.addEventListener('hashchange',()=>location.reload());
 setInterval(tick,60000);
-if(viewing)startViewer();
-else startOwner();
+if(snapshot)loadSnapshot();
+else{
+  refreshPublic();
+  setInterval(()=>{if(!document.hidden)refreshPublic()},5000);
+}
+
 </script>
 </body>
 </html>
