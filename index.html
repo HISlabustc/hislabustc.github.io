@@ -543,6 +543,7 @@ body.saving button{pointer-events:none}
 <dialog id="dialog" aria-labelledby="modalTitle"></dialog>
 <input type="file" id="restore" accept=".json,application/json" hidden>
 <div id="snack" role="status" aria-live="polite" hidden></div>
+<!-- public-board -->
 <script>
 'use strict';
 const $ = selector => document.querySelector(selector);
@@ -682,7 +683,7 @@ function errorMessage(text){
 }
 async function commit(change,message,canUndo=true,afterSave=null){
   if(viewing||!owner||saving)return false;
-  const next=structuredClone(db);
+  const next=copyData(db);
   change(next);
   if(!await saveBoard(next,sharing))return false;
   undo=canUndo?db:null;
@@ -1173,6 +1174,25 @@ const currentTime=ts=>new Date(ts).toLocaleString('zh-CN',{month:'numeric',day:'
 let owner=null,revision='',updated=0,published=false,notesVisible=false,sharing={enabled:false,notes:false};
 let inFlight=false,saving=false,epoch=0,legacy=null,clockDelta=0,failed=false;
 const io={cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'};
+const copyData=data=>JSON.parse(JSON.stringify(data));
+const mirrorLifetime=24*3600000;
+let viaPages=false,mirrorStamp=0,lastLive=0,lastMirrorRead=0;
+// Older mobile browsers lack AbortSignal.timeout. Cover response body reads, too.
+async function fetchJSON(url,options,ms){
+  const ctrl=typeof AbortController==='function'?new AbortController():null;
+  let timer;
+  const limit=new Promise((_,reject)=>{timer=setTimeout(()=>{
+    if(ctrl)ctrl.abort();
+    reject(Error('timeout'));
+  },ms)});
+  try{
+    return await Promise.race([limit,(async()=>{
+      const response=await fetch(url,ctrl?{...options,signal:ctrl.signal}:options);
+      const data=await response.json();
+      return {response,data};
+    })()]);
+  }finally{clearTimeout(timer)}
+}
 function paintStatus(){
   const el=$('#shareState');
   el.hidden=false;
@@ -1182,10 +1202,11 @@ function paintStatus(){
     return;
   }
   if(viewing){
-    const text=failed?'暂时无法连接，将自动重试':!revision?'正在同步…':updated?'更新于 '+currentTime(updated):'等待发布';
+    const stamp=updated?'更新于 '+currentTime(updated):'等待发布';
+    const text=viaPages?'备用数据 · '+stamp:failed?'暂时无法连接，将自动重试':!revision?'正在同步…':stamp;
     el.innerHTML=`<span><b class="view-title">HISlabustc</b><b class="mode">只读</b><small>${esc(text)}</small></span>
       <button class="link" data-act="refreshBoard">${icon('history')}刷新</button>`;
-    $('#storageLabel').textContent='每 5 秒自动检查更新';
+    $('#storageLabel').textContent=viaPages?'备用数据可能有延迟 · 正在尝试恢复实时同步':'每 5 秒自动检查更新';
   }else{
     const time=saving?'保存中…':updated?'已同步 '+currentTime(updated):'尚未保存';
     const badge=sharing.enabled?(sharing.notes?'公开 · 含备注':'公开 · 备注保密'):'尚未公开';
@@ -1208,39 +1229,90 @@ function decoded(payload){
   notesVisible=payload.notes;
   return state;
 }
+// Store only a freshness watermark. Never put a roster or key in browser storage.
+const markName='his.last-verified';
+function watermark(){
+  try{return JSON.parse(localStorage.getItem(markName))||{}}catch{return {}}
+}
+function remember(version,at){
+  try{localStorage.setItem(markName,JSON.stringify({version,at}))}catch{}
+}
+function applyBoard(incoming,backup){
+  if(!incoming || typeof incoming.version!=='string'||!incoming.version)throw Error('version');
+  if(incoming.unchanged){
+    if(incoming.version!==revision||viaPages||backup)throw Error('revision');
+    if(!failed)return;
+  }else{
+    if(incoming.board!==null&&!incoming.board)throw Error('board');
+    const keep=selected&&findStudent(selected);
+    const next=incoming.board?decoded(incoming.board):blank();
+    if(keep){
+      const i=next.students.findIndex(s=>s.name===keep.name&&s.group===keep.group);
+      selected=i<0?'':next.students[i].id;
+    }
+    db=next;
+    $('#rows').replaceChildren();$('#past').replaceChildren();$('#historyHead').replaceChildren();
+    published=!!incoming.board;
+    revision=incoming.version;
+    updated=incoming.board?.time||0;
+  }
+  viaPages=backup;
+  failed=false;
+  warning('');
+  render();
+}
+function useMirror(data){
+  const stamp=data?.checkedAt, now=Date.now(), mark=watermark();
+  if(!Number.isSafeInteger(stamp)||stamp>now+300000||now-stamp>mirrorLifetime||stamp<=mirrorStamp||
+     (data.board!==null&&data.board?.notes!==false))return;
+  if((mark.at>=stamp&&mark.version!==data.version)||
+     (lastLive>=stamp&&revision!==data.version)||
+     (data.board&&updated>data.board.time))return;
+  if(!viaPages&&lastLive&&revision===data.version)return;
+  if(revision!==data.version||!viaPages)applyBoard(data,true);
+  mirrorStamp=stamp;
+  remember(revision,stamp);
+}
+let liveRound=0;
+function tryPages(turn,round,manual){
+  if(!viewing||epoch!==turn||liveRound!==round)return;
+  if(!revision){
+    try{useMirror(JSON.parse($('#public-board').textContent))}catch{}
+  }
+  if(!manual && Date.now()-lastMirrorRead<30000)return;
+  lastMirrorRead=Date.now();
+  fetchJSON('./public.json?t='+Math.floor(lastMirrorRead/30000),io,10000)
+    .then(({response,data})=>{
+      if(response.ok&&viewing&&epoch===turn&&liveRound===round)useMirror(data);
+    }).catch(()=>{});
+}
 async function refreshPublic(manual=false){
   if(!viewing||snapshot||inFlight)return;
   inFlight=true;
-  const turn=epoch;
+  const turn=epoch, round=liveRound, start=Date.now();
+  let attempted=false;
+  const fallback=()=>{if(!attempted){attempted=true;tryPages(turn,round,manual)}};
+  const slow=setTimeout(fallback,1800);
+  if(viaPages||failed)fallback();
   try{
-    const path=endpoint+(revision&&!manual?'?since='+encodeURIComponent(revision):'');
-    const response=await fetch(path,{...io,signal:AbortSignal.timeout(10000)});
-    if(!response.ok)throw Error();
-    const incoming=await response.json();
+    const path=endpoint+(revision&&!manual&&!viaPages&&!failed?'?since='+encodeURIComponent(revision):'');
+    const {response,data}=await fetchJSON(path,io,14000);
     if(turn!==epoch||!viewing)return;
-    if(!incoming.version)throw Error();
-    if(incoming.unchanged&&!failed)return;
-    if(!incoming.unchanged){
-      const keep=selected&&findStudent(selected);
-      const next=incoming.board?decoded(incoming.board):blank();
-      if(keep){
-        const i=next.students.findIndex(s=>s.name===keep.name&&s.group===keep.group);
-        selected=i<0?'':next.students[i].id;
-      }
-      db=next;
-      $('#rows').replaceChildren();$('#past').replaceChildren();$('#historyHead').replaceChildren();
-      published=!!incoming.board;
-      revision=incoming.version;
-      updated=incoming.board?.time||0;
-    }
-    failed=false;warning('');
-    render();
+    if(!response.ok)throw Error('network');
+    applyBoard(data,false);
+    liveRound++;lastLive=start;
+    if(!data.unchanged)remember(revision,start);
     if(manual)snack('已刷新');
   }catch{
     if(turn!==epoch||!viewing)return;
+    fallback();
+    if(viaPages&&Date.now()-mirrorStamp>mirrorLifetime){
+      applyBoard({board:null,version:revision},false);revision='';
+    }
+    if(viaPages){if(manual)snack('正在使用 GitHub 备用数据');return}
     failed=true;paintStatus();
-    warning(revision?'网络连接中断，当前显示的是上次获取的记录，正在自动重试。':'暂时无法获取记录，请检查网络。页面会自动重试。');
-  }finally{inFlight=false}
+    warning(revision?'实时连接中断，暂时显示上次获取的记录。正在重试。':'暂时无法读取讨论记录，正在尝试备用连接。可切换网络或用系统浏览器打开。');
+  }finally{clearTimeout(slow);inFlight=false}
 }
 async function loadSnapshot(){
   document.body.classList.add('old-snapshot');
@@ -1285,12 +1357,12 @@ async function authenticated(keys,params,allowClockRetry=true){
   const signature=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},keys.signing,encoder.encode('his-board-v1\n'+message));
   const body=b64(new Uint8Array(signature))+'.'+message;
   if(encoder.encode(body).length>7*1024*1024)throw Error('数据太大，未保存。请减少备注内容或导入较小的备份。');
-  let response;
+  let response,result;
   try{
-    response=await fetch(endpoint,{...io,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body,signal:AbortSignal.timeout(16000)});
+    ({response,data:result}=await fetchJSON(endpoint,{...io,method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body},20000));
   }catch{throw Error('未收到服务器确认，请检查网络，刷新数据后核对。')}
   if(response.status===403){
-    const server=await response.json();
+    const server=result;
     if(allowClockRetry&&Number.isFinite(server.now)&&Math.abs(server.now-Date.now()-clockDelta)>240000){
       clockDelta=server.now-Date.now();return authenticated(keys,params,false);
     }
@@ -1298,7 +1370,6 @@ async function authenticated(keys,params,allowClockRetry=true){
   }
   if(response.status===409)throw Error('另一处已保存更新，本次修改未写入。请先复制未保存的内容，关闭此窗口并点「刷新数据」。');
   if(!response.ok)throw Error('服务器未能处理本次请求，请稍后重试。');
-  const result=await response.json();
   if(!result.version)throw Error('未收到有效的同步结果，请刷新数据后核对。');
   return result;
 }
@@ -1310,7 +1381,9 @@ async function openAdmin(keys){
     catch{throw Error('完整记录解密失败，未修改云端数据。请检查密钥文件。')}
   }
   epoch++;
+  viaPages=false;
   db=state.data;sharing=state.sharing;revision=result.version;updated=result.updated||0;
+  remember(revision,result.updated||Date.now());
   owner=keys;viewing=false;failed=false;warning('');
   legacy=null;
   try{
@@ -1366,6 +1439,7 @@ async function saveBoard(next,mode){
     const sealed=await sealBoard(next,mode);
     const result=await authenticated(owner,{action:'save',version:revision,sealed,board:publishable(next,mode)});
     revision=result.version;updated=result.updated;sharing=mode;
+    remember(revision,updated);
     warning('');return true;
   }catch(e){errorMessage(e.message);return false}
   finally{freeze(false)}
@@ -1374,12 +1448,12 @@ function publicationForm(){
   const n=db.students.filter(s=>!s.sample).length;
   showDialog('固定网址与共享设置',`
     <div class="share-output"><input aria-label="公开网址" value="${boardURL}" readonly></div>
-    <p class="hint" style="margin-top:8px">每次保存后，打开这个网址的访客将在几秒内看到更新。</p>
+    <p class="hint" style="margin-top:8px">访客每 5 秒检查更新。实时连接失败时，GitHub 备用数据可能延迟几分钟或更久。</p>
     <div class="section">
       <label class="switch">公开学生名单和讨论日期<input type="checkbox" name="enabled" role="switch" ${sharing.enabled?'checked':''}></label>
       <p class="hint">共 ${n} 位正式学生。包含姓名、分组、讨论日期、间隔天数和提醒周期，不包含示例学生。</p>
       <label class="switch">同时公开全部讨论备注<input type="checkbox" name="notes" role="switch" ${sharing.notes?'checked':''}></label>
-      <p class="note">开启后，任何人打开网址都能查看和转发上述内容，包括以后新增的记录。关闭后网页停止显示，已被保存的副本无法收回。</p>
+      <p class="note">开启后，任何人都可查看和转发，包括以后新增的记录。备用页仅含名单与日期，不含备注。停止共享后实时页会隐藏名单，GitHub 备用页需等下一次发布才会更新，已保存的副本无法收回。</p>
     </div>`,'保存发布设置',async data=>{
       const mode={enabled:!!data.enabled,notes:!!data.enabled&&!!data.notes};
       if(await saveBoard(db,mode)){dialog.close();render();snack(mode.enabled?'已开启公开同步':'已停止公开，记录已保留')}
@@ -1392,7 +1466,7 @@ function migrate(){
   if(!legacy||db.students.length)return;
   showDialog('导入本机旧名单',`<p class="form-text">找到本浏览器旧版名单中的 ${legacy.students.length} 位正式学生。导入后会加密保存到云端，默认不公开。</p>`,
     '确认导入',async()=>{
-      const data=structuredClone(legacy);
+      const data=copyData(legacy);
       if(await saveBoard(data,{enabled:false,notes:false})){db=data;legacy=null;dialog.close();render();snack('旧名单已导入，请检查后开启共享')}
     });
 }
